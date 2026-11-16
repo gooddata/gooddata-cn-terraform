@@ -207,8 +207,8 @@ have genuinely different variable sets, so never copy a section across clouds by
 analogy. Confirm against that environment's `variables.tf` that a variable exists
 and a value is legal before introducing it. Real examples: AI Lake
 (`enable_ai_lake`, `starrocks_size_profile`) exists for AWS and has no Azure
-counterpart, and STACKIT declares `enable_image_cache` but validates that
-it stays `false`, with no `dockerhub_*` variables at all, because STACKIT's
+counterpart, and STACKIT has no `enable_image_cache` variable and no
+`dockerhub_*` variables at all, because STACKIT's
 container registry has no Terraform resources. Comments listing valid values
 are part of this — an AWS-accurate list pasted into Azure documents a value
 that fails validation.
