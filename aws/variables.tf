@@ -141,7 +141,7 @@ variable "eks_storage_class" {
 variable "eks_version" {
   description = "Version of EKS to deploy."
   type        = string
-  default     = "1.35"
+  default     = "1.37"
 }
 
 variable "enable_ai_features" {
@@ -323,14 +323,14 @@ variable "helm_clickhouse_operator_version" {
   description = "Version of the clickhouse-operator-helm Helm chart to deploy. https://github.com/ClickHouse/clickhouse-operator"
   type        = string
   # renovate: datasource=docker depName=clickhouse-operator-helm packageName=ghcr.io/clickhouse/clickhouse-operator-helm
-  default = "0.0.7"
+  default = "0.0.8"
 }
 
 variable "helm_external_dns_version" {
   description = "Version of the external-dns Helm chart to deploy. https://artifacthub.io/packages/helm/external-dns/external-dns"
   type        = string
   # renovate: depName=external-dns registryUrl=https://kubernetes-sigs.github.io/external-dns/
-  default = "1.23.0"
+  default = "1.24.0"
 }
 
 variable "helm_gdcn_version" {
@@ -389,21 +389,21 @@ variable "helm_karpenter_version" {
   description = "Version of the Karpenter Helm chart (oci://public.ecr.aws/karpenter/karpenter) to deploy. https://github.com/aws/karpenter-provider-aws/releases"
   type        = string
   # renovate: datasource=docker depName=karpenter packageName=public.ecr.aws/karpenter/karpenter
-  default = "1.6.3"
+  default = "1.15.3"
 }
 
 variable "helm_langfuse_version" {
   description = "Version of the langfuse Helm chart to deploy. https://artifacthub.io/packages/helm/langfuse/langfuse"
   type        = string
   # renovate: depName=langfuse registryUrl=https://langfuse.github.io/langfuse-k8s
-  default = "2.2.4"
+  default = "2.3.0"
 }
 
 variable "helm_loki_version" {
   description = "Version of the loki Helm chart to deploy (grafana-community). https://github.com/grafana-community/helm-charts/tree/main/charts/loki"
   type        = string
   # renovate: depName=loki registryUrl=https://grafana-community.github.io/helm-charts
-  default = "21.0.0"
+  default = "21.6.4"
 }
 
 variable "helm_metrics_server_version" {
@@ -417,7 +417,7 @@ variable "helm_kube_prometheus_stack_version" {
   description = "Version of the kube-prometheus-stack Helm chart to deploy. https://artifacthub.io/packages/helm/prometheus-community/kube-prometheus-stack"
   type        = string
   # renovate: depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts
-  default = "93.3.0"
+  default = "93.11.1"
 }
 
 variable "helm_promtail_version" {
@@ -452,7 +452,7 @@ variable "helm_traefik_version" {
   description = "Version of the Traefik Helm chart to deploy. https://artifacthub.io/packages/helm/traefik/traefik"
   type        = string
   # renovate: depName=traefik registryUrl=https://traefik.github.io/charts
-  default = "42.4.0"
+  default = "43.0.0"
 }
 
 variable "ingress_behind_l7" {

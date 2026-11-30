@@ -19,7 +19,7 @@ locals {
 
   # dotdc Kubernetes dashboards loaded into Grafana (see dashboards block below).
   # renovate: datasource=github-tags depName=dotdc/grafana-dashboards-kubernetes
-  grafana_kubernetes_dashboards_version = "v3.0.8"
+  grafana_kubernetes_dashboards_version = "v3.1.0"
   grafana_kubernetes_dashboards = [
     "k8s-system-api-server",
     "k8s-system-coredns",
@@ -379,7 +379,7 @@ resource "helm_release" "grafana" {
         image = {
           registry = var.registry_dockerio
           # renovate: datasource=docker depName=grafana/grafana-image-renderer
-          tag = "v5.12.11"
+          tag = "v5.12.12"
         }
         env = {
           HTTP_HOST           = "0.0.0.0"
