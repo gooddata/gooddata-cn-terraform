@@ -280,7 +280,7 @@ resource "helm_release" "aws_load_balancer_controller" {
       name: aws-load-balancer-controller
     tolerations:
       - key: CriticalAddonsOnly
-      operator: Exists
+        operator: Exists
 EOF
   ]
 
