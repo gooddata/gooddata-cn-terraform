@@ -42,6 +42,7 @@ resource "aws_iam_policy" "lb_controller" {
                 "ec2:GetCoipPoolUsage",
                 "ec2:DescribeCoipPools",
                 "ec2:GetSecurityGroupsForVpc",
+                "ec2:ValidateSecurityGroupQuotasForInterface",
                 "ec2:DescribeIpamPools",
                 "ec2:DescribeRouteTables",
                 "elasticloadbalancing:DescribeLoadBalancers",
@@ -279,7 +280,7 @@ resource "helm_release" "aws_load_balancer_controller" {
       name: aws-load-balancer-controller
     tolerations:
       - key: CriticalAddonsOnly
-        operator: Exists
+      operator: Exists
 EOF
   ]
 
