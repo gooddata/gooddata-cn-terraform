@@ -379,7 +379,7 @@ resource "helm_release" "grafana" {
         image = {
           registry = var.registry_dockerio
           # renovate: datasource=docker depName=grafana/grafana-image-renderer
-          tag = "v5.12.11"
+          tag = "v5.12.12"
         }
         env = {
           HTTP_HOST           = "0.0.0.0"
