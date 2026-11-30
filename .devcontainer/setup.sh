@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Tool versions are pinned and kept current by Renovate (see renovate.json).
 # renovate: datasource=github-releases depName=tink-crypto/tink-tinkey extractVersion=^v(?<version>.+)$
-TINKEY_VERSION="1.14.0"
+TINKEY_VERSION="1.14.1"
 # renovate: datasource=github-releases depName=derailed/k9s
 K9S_VERSION="v0.51.0"
 # renovate: datasource=github-releases depName=Azure/kubelogin extractVersion=^v(?<version>.+)$
