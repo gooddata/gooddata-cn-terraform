@@ -260,7 +260,7 @@ variable "helm_traefik_version" {
   description = "Version of the Traefik Helm chart to deploy."
   type        = string
   # renovate: depName=traefik registryUrl=https://traefik.github.io/charts
-  default = "42.4.1"
+  default = "42.4.3"
 }
 
 variable "ingress_behind_l7" {
