@@ -5,7 +5,7 @@ set -euo pipefail
 # renovate: datasource=github-releases depName=tink-crypto/tink-tinkey extractVersion=^v(?<version>.+)$
 TINKEY_VERSION="1.14.1"
 # renovate: datasource=github-releases depName=derailed/k9s
-K9S_VERSION="v0.51.0"
+K9S_VERSION="v0.60.0"
 # renovate: datasource=github-releases depName=Azure/kubelogin extractVersion=^v(?<version>.+)$
 KUBELOGIN_VERSION="0.2.22"
 # renovate: datasource=github-releases depName=k3d-io/k3d
