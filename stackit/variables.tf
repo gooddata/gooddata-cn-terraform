@@ -165,21 +165,21 @@ variable "helm_istio_version" {
   description = "Version of the Istio Helm charts (base, istiod, gateway). https://istio.io/latest/docs/setup/install/helm/"
   type        = string
   # renovate: depName=base registryUrl=https://istio-release.storage.googleapis.com/charts
-  default = "1.30.8"
+  default = "1.30.9"
 }
 
 variable "helm_loki_version" {
   description = "Version of the loki Helm chart to deploy. https://artifacthub.io/packages/helm/grafana/loki"
   type        = string
-  # renovate: depName=loki registryUrl=https://grafana.github.io/helm-charts
-  default = "7.3.0"
+  # renovate: depName=loki registryUrl=https://grafana-community.github.io/helm-charts
+  default = "21.6.6"
 }
 
 variable "helm_kube_prometheus_stack_version" {
   description = "Version of the kube-prometheus-stack Helm chart to deploy. https://artifacthub.io/packages/helm/prometheus-community/kube-prometheus-stack"
   type        = string
   # renovate: depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts
-  default = "92.22.0"
+  default = "94.5.0"
 }
 
 variable "helm_promtail_version" {
@@ -207,7 +207,7 @@ variable "helm_traefik_version" {
   description = "Version of the Traefik Helm chart to deploy. https://artifacthub.io/packages/helm/traefik/traefik"
   type        = string
   # renovate: depName=traefik registryUrl=https://traefik.github.io/charts
-  default = "42.3.1"
+  default = "43.1.0"
 }
 
 variable "ingress_behind_l7" {
