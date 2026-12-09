@@ -15,14 +15,20 @@ concurrency:
 jobs:
   fmt:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # No terraform_version: the repo requires ">= 1.9", so the latest release is fine.
+        with:
+          persist-credentials: false
+      # Pinned to the current minor line (repo requires ">= 1.9"); bump deliberately.
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "~> 1.17"
       - run: terraform fmt -check -recursive -diff
 
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -32,6 +38,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "~> 1.17"
       # Backend disabled: only providers and modules are downloaded, no credentials needed.
       - run: terraform init -backend=false -input=false
         working-directory: ${{ matrix.root }}
