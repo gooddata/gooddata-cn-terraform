@@ -3,6 +3,21 @@
 ###
 
 locals {
+  # Pin stateful/infra pods to the "static" Karpenter NodePool (aws/karpenter.tf,
+  # azure/karpenter.tf). Karpenter does not consolidate it while pods run, so HPA
+  # scale events on the "general" pool do not move these pods. Rendered before
+  # the size file so prod-large etcd keeps its own dedicated pool: the same keys
+  # (workload, dedicated) are replaced there, not merged.
+  static_pool_pin = {
+    nodeSelector = { workload = "static" }
+    tolerations  = [{ key = "dedicated", operator = "Equal", value = "static", effect = "NoSchedule" }]
+  }
+  static_pool_values = {
+    for chart, components in {
+      gdcn   = ["customEtcd", "redis-ha", "qdrant"]
+      pulsar = ["zookeeper", "bookkeeper", "broker", "autorecovery"]
+    } : chart => contains(["aws", "azure"], var.cloud) ? yamlencode({ for c in components : c => local.static_pool_pin }) : null
+  }
   auth_hostname               = trimspace(var.auth_hostname)
   org_ids                     = distinct(compact([for org in var.gdcn_orgs : trimspace(org.id)]))
   org_domains                 = distinct(compact([for org in var.gdcn_orgs : trimspace(org.hostname)]))
@@ -228,7 +243,7 @@ resource "helm_release" "gooddata_cn" {
       # Hash only, so the plan diff of the values stays readable.
       mapbox_token_checksum = local.geo_mapbox_enabled ? nonsensitive(sha256(var.geo_mapbox_token)) : ""
     }) : null,
-    contains(["aws", "azure"], var.cloud) ? templatefile("${path.module}/templates/static-pool.yaml.tftpl", { component = "gdcn" }) : null,
+    local.static_pool_values.gdcn,
     templatefile("${path.module}/templates/gdcn-size-${var.gdcn_size}.yaml.tftpl", { cloud = var.cloud }),
     yamlencode(local.gdcn_db_user_values),
     local.use_internal_registry_auth ? yamlencode({
