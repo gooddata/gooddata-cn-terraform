@@ -47,7 +47,6 @@ resource "helm_release" "pulsar" {
       storage_class        = var.gdcn_storage_class
     }),
     local.use_istio_gateway ? templatefile("${path.module}/templates/pulsar-istio.tftpl", {}) : null,
-    local.static_pool_values.pulsar,
     templatefile("${path.module}/templates/pulsar-size-${var.pulsar_size}.yaml.tftpl", {})
   ])
 

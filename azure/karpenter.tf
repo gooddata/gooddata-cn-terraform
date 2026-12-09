@@ -28,7 +28,7 @@ resource "kubectl_manifest" "karpenter_node_class" {
   ]
 }
 
-# Instance requirements shared by the "general" and "static" NodePools so they cannot drift.
+# Instance requirements shared by the "general" and "elastic" NodePools so they cannot drift.
 locals {
   node_pool_template_spec = {
     requirements = [
@@ -69,7 +69,7 @@ resource "kubectl_manifest" "karpenter_node_pool" {
     spec = {
       template = {
         metadata = {
-          labels = { workload = "elastic" }
+          labels = { workload = "static" }
         }
         spec = local.node_pool_template_spec
       }
@@ -77,13 +77,11 @@ resource "kubectl_manifest" "karpenter_node_pool" {
       limits = {
         cpu = local.aks_node_cpu_limit
       }
+      # WhenEmpty: pods with fixed replicas (etcd, redis, Pulsar, qdrant and the
+      # rest) are never moved just because the node is underutilized.
       disruption = {
-        # Bin-pack underutilized nodes, not just empty ones, to keep node count
-        # tracking actual demand.
-        consolidationPolicy = "WhenEmptyOrUnderutilized"
-        # Hold a drained node 15m so a brief dip doesn't tear it down right as
-        # load returns (avoids scale-up lag).
-        consolidateAfter = "15m"
+        consolidationPolicy = "WhenEmpty"
+        consolidateAfter    = "5m"
       }
     }
   })
@@ -91,34 +89,38 @@ resource "kubectl_manifest" "karpenter_node_pool" {
   depends_on = [kubectl_manifest.karpenter_node_class]
 }
 
-# Static NodePool: same instance requirements as "general", but tainted so only
-# pods that tolerate it (etcd, redis-ha, Pulsar, qdrant; see static_pool_values in modules/k8s-common)
-# land here. No CPU limit: its size is bounded by those pods' fixed replicas.
-resource "kubectl_manifest" "karpenter_node_pool_static" {
+# Elastic NodePool: same instance requirements as "general", but tainted so only
+# KEDA-scaled pods (elastic_pool_values in modules/k8s-common) land here. HPA
+# scale events then add and remove nodes here without moving the pods on "general".
+resource "kubectl_manifest" "karpenter_node_pool_elastic" {
   yaml_body = yamlencode({
     apiVersion = "karpenter.sh/v1"
     kind       = "NodePool"
     metadata = {
-      name = "static"
+      name = "elastic"
     }
     spec = {
       template = {
         metadata = {
-          labels = { workload = "static" }
+          labels = { workload = "elastic" }
         }
         spec = merge(local.node_pool_template_spec, {
           taints = [{
             key    = "dedicated"
-            value  = "static"
+            value  = "elastic"
             effect = "NoSchedule"
           }]
         })
       }
-      # WhenEmpty: stateful pods (etcd, redis, Pulsar, qdrant) are never
-      # consolidated or moved just because the node is underutilized.
+      # Same vCPU ceiling as "general" (size-profiles.tf), applied per pool.
+      limits = {
+        cpu = local.aks_node_cpu_limit
+      }
+      # Bin-pack underutilized nodes as replicas scale in; hold 15m so a brief
+      # dip does not tear a node down right as load returns.
       disruption = {
-        consolidationPolicy = "WhenEmpty"
-        consolidateAfter    = "5m"
+        consolidationPolicy = "WhenEmptyOrUnderutilized"
+        consolidateAfter    = "15m"
       }
     }
   })

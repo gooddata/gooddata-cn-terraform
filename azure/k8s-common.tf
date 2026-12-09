@@ -159,7 +159,7 @@ module "k8s_common" {
     # taints every Karpenter node, leaving pre-delete hooks unschedulable.
     kubectl_manifest.karpenter_node_pool,
     kubectl_manifest.karpenter_node_pool_etcd,
-    kubectl_manifest.karpenter_node_pool_static,
+    kubectl_manifest.karpenter_node_pool_elastic,
     # Deleting a LoadBalancer Service needs subnet join, so this grant must
     # outlive the ingress release or the Azure LB can never be torn down.
     azurerm_role_assignment.aks_system_identity_network_contributor,
