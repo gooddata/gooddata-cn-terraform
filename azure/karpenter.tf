@@ -41,6 +41,9 @@ resource "kubectl_manifest" "karpenter_node_pool" {
     }
     spec = {
       template = {
+        metadata = {
+          labels = { workload = "elastic" }
+        }
         spec = {
           requirements = [
             { key = "kubernetes.io/arch", operator = "In", values = ["amd64"] },
@@ -76,6 +79,62 @@ resource "kubectl_manifest" "karpenter_node_pool" {
         # Hold a drained node 15m so a brief dip doesn't tear it down right as
         # load returns (avoids scale-up lag).
         consolidateAfter = "15m"
+      }
+    }
+  })
+
+  depends_on = [kubectl_manifest.karpenter_node_class]
+}
+
+# Static NodePool: same instance requirements as "general", but tainted so only
+# pods that tolerate it (etcd, redis-ha, Pulsar, qdrant; see static-pool.yaml.tftpl)
+# land here. No CPU limit: its size is bounded by those pods' fixed replicas.
+resource "kubectl_manifest" "karpenter_node_pool_static" {
+  yaml_body = yamlencode({
+    apiVersion = "karpenter.sh/v1"
+    kind       = "NodePool"
+    metadata = {
+      name = "static"
+    }
+    spec = {
+      template = {
+        metadata = {
+          labels = { workload = "static" }
+        }
+        spec = {
+          taints = [{
+            key    = "dedicated"
+            value  = "static"
+            effect = "NoSchedule"
+          }]
+          requirements = [
+            { key = "kubernetes.io/arch", operator = "In", values = ["amd64"] },
+            { key = "kubernetes.io/os", operator = "In", values = ["linux"] },
+            { key = "karpenter.sh/capacity-type", operator = "In", values = ["on-demand"] },
+            # AMD general-purpose, 4 GiB/vCPU, premium-capable D-series only.
+            # Excludes Intel (Ds/Dls), low-memory (Dals/Dls), and ARM (Dpls).
+            # Smallest member (D2as) gives an implicit 2 vCPU floor, so no Gt
+            # requirement is needed here.
+            { key = "karpenter.azure.com/sku-series", operator = "In", values = ["Das_v6", "Das_v7"] },
+            { key = "karpenter.azure.com/sku-cpu", operator = "Lt", values = [tostring(local.aks_node_cpu_max + 1)] },
+            # Belt-and-suspenders: the series above are all premium-capable, but
+            # keep this so a stray non-premium series can never admit a node that
+            # fails to attach a Premium SSD / Premium SSD v2 disk for stateful PVCs.
+            { key = "karpenter.azure.com/sku-storage-premium-capable", operator = "In", values = ["true"] },
+          ]
+          nodeClassRef = {
+            group = "karpenter.azure.com"
+            kind  = "AKSNodeClass"
+            name  = "default"
+          }
+          expireAfter = "720h"
+        }
+      }
+      # WhenEmpty: stateful pods (etcd, redis, Pulsar, qdrant) are never
+      # consolidated or moved just because the node is underutilized.
+      disruption = {
+        consolidationPolicy = "WhenEmpty"
+        consolidateAfter    = "5m"
       }
     }
   })

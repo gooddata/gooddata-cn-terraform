@@ -1,0 +1,42 @@
+# Pin stateful/infra pods to the "static" Karpenter NodePool (aws/karpenter.tf,
+# azure/karpenter.tf). Karpenter does not consolidate it while pods run, so HPA
+# scale events on the "general" pool do not move these pods. Rendered before
+# the size file so prod-large etcd keeps its own dedicated pool: the same keys
+# (workload, dedicated) are replaced there, not merged.
+%{ if component == "gdcn" ~}
+customEtcd:
+  nodeSelector:
+    workload: static
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: static
+      effect: NoSchedule
+redis-ha:
+  nodeSelector:
+    workload: static
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: static
+      effect: NoSchedule
+qdrant:
+  nodeSelector:
+    workload: static
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: static
+      effect: NoSchedule
+%{ else ~}
+%{ for c in ["zookeeper", "bookkeeper", "broker", "autorecovery"] ~}
+${c}:
+  nodeSelector:
+    workload: static
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: static
+      effect: NoSchedule
+%{ endfor ~}
+%{ endif ~}

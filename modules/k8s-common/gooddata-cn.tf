@@ -228,6 +228,7 @@ resource "helm_release" "gooddata_cn" {
       # Hash only, so the plan diff of the values stays readable.
       mapbox_token_checksum = local.geo_mapbox_enabled ? nonsensitive(sha256(var.geo_mapbox_token)) : ""
     }) : null,
+    contains(["aws", "azure"], var.cloud) ? templatefile("${path.module}/templates/static-pool.yaml.tftpl", { component = "gdcn" }) : null,
     templatefile("${path.module}/templates/gdcn-size-${var.gdcn_size}.yaml.tftpl", { cloud = var.cloud }),
     yamlencode(local.gdcn_db_user_values),
     local.use_internal_registry_auth ? yamlencode({

@@ -126,6 +126,9 @@ resource "kubectl_manifest" "karpenter_node_pool" {
     }
     spec = {
       template = {
+        metadata = {
+          labels = { workload = "elastic" }
+        }
         spec = {
           requirements = [
             { key = "kubernetes.io/arch", operator = "In", values = ["amd64"] },
@@ -154,6 +157,56 @@ resource "kubectl_manifest" "karpenter_node_pool" {
       disruption = {
         consolidationPolicy = "WhenEmptyOrUnderutilized"
         consolidateAfter    = "15m"
+      }
+    }
+  })
+
+  depends_on = [kubectl_manifest.karpenter_node_class]
+}
+
+# Static NodePool: same instance requirements as "general", but tainted so only
+# pods that tolerate it (etcd, redis-ha, Pulsar, qdrant; see static-pool.yaml.tftpl)
+# land here. No CPU limit: its size is bounded by those pods' fixed replicas.
+resource "kubectl_manifest" "karpenter_node_pool_static" {
+  yaml_body = yamlencode({
+    apiVersion = "karpenter.sh/v1"
+    kind       = "NodePool"
+    metadata = {
+      name = "static"
+    }
+    spec = {
+      template = {
+        metadata = {
+          labels = { workload = "static" }
+        }
+        spec = {
+          taints = [{
+            key    = "dedicated"
+            value  = "static"
+            effect = "NoSchedule"
+          }]
+          requirements = [
+            { key = "kubernetes.io/arch", operator = "In", values = ["amd64"] },
+            { key = "kubernetes.io/os", operator = "In", values = ["linux"] },
+            { key = "karpenter.sh/capacity-type", operator = "In", values = ["on-demand"] },
+            { key = "karpenter.k8s.aws/instance-category", operator = "In", values = ["m"] },
+            { key = "karpenter.k8s.aws/instance-cpu-manufacturer", operator = "In", values = ["amd"] },
+            { key = "karpenter.k8s.aws/instance-generation", operator = "Gt", values = ["5"] },
+            { key = "karpenter.k8s.aws/instance-cpu", operator = "Lt", values = [tostring(local.eks_node_cpu_max + 1)] },
+          ]
+          nodeClassRef = {
+            group = "karpenter.k8s.aws"
+            kind  = "EC2NodeClass"
+            name  = "default"
+          }
+          expireAfter = "720h"
+        }
+      }
+      # WhenEmpty: stateful pods (etcd, redis, Pulsar, qdrant) are never
+      # consolidated or moved just because the node is underutilized.
+      disruption = {
+        consolidationPolicy = "WhenEmpty"
+        consolidateAfter    = "5m"
       }
     }
   })
@@ -304,6 +357,7 @@ resource "null_resource" "karpenter_nodeclaim_drain" {
     kubectl_manifest.karpenter_node_pool,
     kubectl_manifest.karpenter_node_pool_starrocks,
     kubectl_manifest.karpenter_node_pool_etcd,
+    kubectl_manifest.karpenter_node_pool_static,
     module.vpc,
     aws_vpc_endpoint.s3,
   ]
