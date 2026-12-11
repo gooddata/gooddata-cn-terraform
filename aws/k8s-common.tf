@@ -196,5 +196,6 @@ module "k8s_common" {
     kubectl_manifest.karpenter_node_pool,
     kubectl_manifest.karpenter_node_pool_starrocks,
     kubectl_manifest.karpenter_node_pool_etcd,
+    kubectl_manifest.karpenter_node_pool_elastic,
   ]
 }

@@ -3,6 +3,19 @@
 ###
 
 locals {
+  # Pin the KEDA-scaled components (gdcn-autoscaling.yaml.tftpl) to the tainted
+  # "elastic" Karpenter NodePool (aws/karpenter.tf, azure/karpenter.tf), so their
+  # scale events do not churn the "general" nodes that hold fixed-replica pods.
+  elastic_pool_values = contains(["aws", "azure"], var.cloud) && var.enable_gdcn_autoscaling ? yamlencode({
+    for c in concat(
+      ["analyticalDesigner", "dashboards", "homeUi", "hostApplication", "webComponents",
+      "apiGw", "authService", "metadataApi", "afmExecApi", "calcique", "resultCache"],
+      var.enable_observability ? ["genAiMetadataSync", "exportBuilder"] : [],
+      ) : c => {
+      nodeSelector = { workload = "elastic" }
+      tolerations  = [{ key = "dedicated", operator = "Equal", value = "elastic", effect = "NoSchedule" }]
+    }
+  }) : null
   auth_hostname               = trimspace(var.auth_hostname)
   org_ids                     = distinct(compact([for org in var.gdcn_orgs : trimspace(org.id)]))
   org_domains                 = distinct(compact([for org in var.gdcn_orgs : trimspace(org.hostname)]))
@@ -228,6 +241,7 @@ resource "helm_release" "gooddata_cn" {
       # Hash only, so the plan diff of the values stays readable.
       mapbox_token_checksum = local.geo_mapbox_enabled ? nonsensitive(sha256(var.geo_mapbox_token)) : ""
     }) : null,
+    local.elastic_pool_values,
     templatefile("${path.module}/templates/gdcn-size-${var.gdcn_size}.yaml.tftpl", { cloud = var.cloud }),
     yamlencode(local.gdcn_db_user_values),
     local.use_internal_registry_auth ? yamlencode({
