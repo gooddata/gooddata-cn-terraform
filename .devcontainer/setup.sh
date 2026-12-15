@@ -11,7 +11,7 @@ KUBELOGIN_VERSION="0.2.22"
 # renovate: datasource=github-releases depName=k3d-io/k3d
 K3D_VERSION="v5.9.0"
 # renovate: datasource=github-releases depName=stackitcloud/stackit-cli extractVersion=^v(?<version>.+)$
-STACKIT_CLI_VERSION="0.78.1"
+STACKIT_CLI_VERSION="0.80.0"
 
 # Install Java and vim
 sudo apt-get update
