@@ -43,7 +43,7 @@ resource "azurerm_storage_account" "main" {
   account_kind                    = "StorageV2"
   min_tls_version                 = "TLS1_2"
   allow_nested_items_to_be_public = false
-  public_network_access_enabled   = true
+  public_network_access           = "Enabled"
 
   # Configure blob properties - no versioning needed for ephemeral data
   blob_properties {
