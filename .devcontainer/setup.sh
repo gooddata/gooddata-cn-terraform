@@ -7,7 +7,7 @@ TINKEY_VERSION="1.14.1"
 # renovate: datasource=github-releases depName=derailed/k9s
 K9S_VERSION="v0.60.0"
 # renovate: datasource=github-releases depName=Azure/kubelogin extractVersion=^v(?<version>.+)$
-KUBELOGIN_VERSION="0.2.22"
+KUBELOGIN_VERSION="0.2.23"
 # renovate: datasource=github-releases depName=k3d-io/k3d
 K3D_VERSION="v5.9.0"
 # renovate: datasource=github-releases depName=stackitcloud/stackit-cli extractVersion=^v(?<version>.+)$
