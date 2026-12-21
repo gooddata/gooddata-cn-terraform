@@ -9,7 +9,7 @@ terraform {
     # changes between minors.
     stackit = {
       source  = "stackitcloud/stackit"
-      version = "~> 0.124"
+      version = "~> 0.125"
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"
