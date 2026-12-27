@@ -111,6 +111,27 @@ resource "kubectl_manifest" "karpenter_node_class" {
   depends_on = [helm_release.karpenter]
 }
 
+# Instance requirements shared by the "general" and "elastic" NodePools so they cannot drift.
+locals {
+  node_pool_template_spec = {
+    requirements = [
+      { key = "kubernetes.io/arch", operator = "In", values = ["amd64"] },
+      { key = "kubernetes.io/os", operator = "In", values = ["linux"] },
+      { key = "karpenter.sh/capacity-type", operator = "In", values = ["on-demand"] },
+      { key = "karpenter.k8s.aws/instance-category", operator = "In", values = ["m"] },
+      { key = "karpenter.k8s.aws/instance-cpu-manufacturer", operator = "In", values = ["amd"] },
+      { key = "karpenter.k8s.aws/instance-generation", operator = "Gt", values = ["5"] },
+      { key = "karpenter.k8s.aws/instance-cpu", operator = "Lt", values = [tostring(local.eks_node_cpu_max + 1)] },
+    ]
+    nodeClassRef = {
+      group = "karpenter.k8s.aws"
+      kind  = "EC2NodeClass"
+      name  = "default"
+    }
+    expireAfter = "720h"
+  }
+}
+
 # General-purpose NodePool: on-demand AMD m category (modern gens) with a
 # per-node vCPU cap (size-profiles.tf). Category "m" is inherently 4 GiB/vCPU
 # general-purpose (no low-memory variants); instance-cpu-manufacturer pins AMD
@@ -126,31 +147,57 @@ resource "kubectl_manifest" "karpenter_node_pool" {
     }
     spec = {
       template = {
-        spec = {
-          requirements = [
-            { key = "kubernetes.io/arch", operator = "In", values = ["amd64"] },
-            { key = "kubernetes.io/os", operator = "In", values = ["linux"] },
-            { key = "karpenter.sh/capacity-type", operator = "In", values = ["on-demand"] },
-            { key = "karpenter.k8s.aws/instance-category", operator = "In", values = ["m"] },
-            { key = "karpenter.k8s.aws/instance-cpu-manufacturer", operator = "In", values = ["amd"] },
-            { key = "karpenter.k8s.aws/instance-generation", operator = "Gt", values = ["5"] },
-            { key = "karpenter.k8s.aws/instance-cpu", operator = "Lt", values = [tostring(local.eks_node_cpu_max + 1)] },
-          ]
-          nodeClassRef = {
-            group = "karpenter.k8s.aws"
-            kind  = "EC2NodeClass"
-            name  = "default"
-          }
-          expireAfter = "720h"
+        metadata = {
+          labels = { workload = "static" }
         }
+        spec = local.node_pool_template_spec
       }
       # Total vCPU ceiling for this NodePool (size-profiles.tf). StarRocks pool
       # below is uncapped (bounded by fixed replicas).
       limits = {
         cpu = local.eks_node_cpu_limit
       }
-      # 15m of underutilization before reclaiming a node, so bursty workloads
-      # do not churn capacity.
+      # WhenEmpty: pods with fixed replicas (etcd, redis, Pulsar, qdrant and the
+      # rest) are never moved just because the node is underutilized.
+      disruption = {
+        consolidationPolicy = "WhenEmpty"
+        consolidateAfter    = "5m"
+      }
+    }
+  })
+
+  depends_on = [kubectl_manifest.karpenter_node_class]
+}
+
+# Elastic NodePool: same instance requirements as "general", but tainted so only
+# KEDA-scaled pods (elastic_pool_values in modules/k8s-common) land here. HPA
+# scale events then add and remove nodes here without moving the pods on "general".
+resource "kubectl_manifest" "karpenter_node_pool_elastic" {
+  yaml_body = yamlencode({
+    apiVersion = "karpenter.sh/v1"
+    kind       = "NodePool"
+    metadata = {
+      name = "elastic"
+    }
+    spec = {
+      template = {
+        metadata = {
+          labels = { workload = "elastic" }
+        }
+        spec = merge(local.node_pool_template_spec, {
+          taints = [{
+            key    = "dedicated"
+            value  = "elastic"
+            effect = "NoSchedule"
+          }]
+        })
+      }
+      # Same vCPU ceiling as "general" (size-profiles.tf), applied per pool.
+      limits = {
+        cpu = local.eks_node_cpu_limit
+      }
+      # Bin-pack underutilized nodes as replicas scale in; hold 15m so a brief
+      # dip does not tear a node down right as load returns.
       disruption = {
         consolidationPolicy = "WhenEmptyOrUnderutilized"
         consolidateAfter    = "15m"
@@ -304,6 +351,7 @@ resource "null_resource" "karpenter_nodeclaim_drain" {
     kubectl_manifest.karpenter_node_pool,
     kubectl_manifest.karpenter_node_pool_starrocks,
     kubectl_manifest.karpenter_node_pool_etcd,
+    kubectl_manifest.karpenter_node_pool_elastic,
     module.vpc,
     aws_vpc_endpoint.s3,
   ]

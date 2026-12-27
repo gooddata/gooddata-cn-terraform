@@ -28,6 +28,33 @@ resource "kubectl_manifest" "karpenter_node_class" {
   ]
 }
 
+# Instance requirements shared by the "general" and "elastic" NodePools so they cannot drift.
+locals {
+  node_pool_template_spec = {
+    requirements = [
+      { key = "kubernetes.io/arch", operator = "In", values = ["amd64"] },
+      { key = "kubernetes.io/os", operator = "In", values = ["linux"] },
+      { key = "karpenter.sh/capacity-type", operator = "In", values = ["on-demand"] },
+      # AMD general-purpose, 4 GiB/vCPU, premium-capable D-series only.
+      # Excludes Intel (Ds/Dls), low-memory (Dals/Dls), and ARM (Dpls).
+      # Smallest member (D2as) gives an implicit 2 vCPU floor, so no Gt
+      # requirement is needed here.
+      { key = "karpenter.azure.com/sku-series", operator = "In", values = ["Das_v6", "Das_v7"] },
+      { key = "karpenter.azure.com/sku-cpu", operator = "Lt", values = [tostring(local.aks_node_cpu_max + 1)] },
+      # Belt-and-suspenders: the series above are all premium-capable, but
+      # keep this so a stray non-premium series can never admit a node that
+      # fails to attach a Premium SSD / Premium SSD v2 disk for stateful PVCs.
+      { key = "karpenter.azure.com/sku-storage-premium-capable", operator = "In", values = ["true"] },
+    ]
+    nodeClassRef = {
+      group = "karpenter.azure.com"
+      kind  = "AKSNodeClass"
+      name  = "default"
+    }
+    expireAfter = "720h"
+  }
+}
+
 # General-purpose NodePool: on-demand AMD D-series, 4 GiB/vCPU, v6/v7 only.
 # The series allow-list is the only way to exclude Intel (Ds/Dls) and the
 # low-memory "l" series (Dals/Dls); neither carries a label to filter on.
@@ -41,41 +68,59 @@ resource "kubectl_manifest" "karpenter_node_pool" {
     }
     spec = {
       template = {
-        spec = {
-          requirements = [
-            { key = "kubernetes.io/arch", operator = "In", values = ["amd64"] },
-            { key = "kubernetes.io/os", operator = "In", values = ["linux"] },
-            { key = "karpenter.sh/capacity-type", operator = "In", values = ["on-demand"] },
-            # AMD general-purpose, 4 GiB/vCPU, premium-capable D-series only.
-            # Excludes Intel (Ds/Dls), low-memory (Dals/Dls), and ARM (Dpls).
-            # Smallest member (D2as) gives an implicit 2 vCPU floor, so no Gt
-            # requirement is needed here.
-            { key = "karpenter.azure.com/sku-series", operator = "In", values = ["Das_v6", "Das_v7"] },
-            { key = "karpenter.azure.com/sku-cpu", operator = "Lt", values = [tostring(local.aks_node_cpu_max + 1)] },
-            # Belt-and-suspenders: the series above are all premium-capable, but
-            # keep this so a stray non-premium series can never admit a node that
-            # fails to attach a Premium SSD / Premium SSD v2 disk for stateful PVCs.
-            { key = "karpenter.azure.com/sku-storage-premium-capable", operator = "In", values = ["true"] },
-          ]
-          nodeClassRef = {
-            group = "karpenter.azure.com"
-            kind  = "AKSNodeClass"
-            name  = "default"
-          }
-          expireAfter = "720h"
+        metadata = {
+          labels = { workload = "static" }
         }
+        spec = local.node_pool_template_spec
       }
       # Total vCPU ceiling for this NodePool (size-profiles.tf).
       limits = {
         cpu = local.aks_node_cpu_limit
       }
+      # WhenEmpty: pods with fixed replicas (etcd, redis, Pulsar, qdrant and the
+      # rest) are never moved just because the node is underutilized.
       disruption = {
-        # Bin-pack underutilized nodes, not just empty ones, to keep node count
-        # tracking actual demand.
+        consolidationPolicy = "WhenEmpty"
+        consolidateAfter    = "5m"
+      }
+    }
+  })
+
+  depends_on = [kubectl_manifest.karpenter_node_class]
+}
+
+# Elastic NodePool: same instance requirements as "general", but tainted so only
+# KEDA-scaled pods (elastic_pool_values in modules/k8s-common) land here. HPA
+# scale events then add and remove nodes here without moving the pods on "general".
+resource "kubectl_manifest" "karpenter_node_pool_elastic" {
+  yaml_body = yamlencode({
+    apiVersion = "karpenter.sh/v1"
+    kind       = "NodePool"
+    metadata = {
+      name = "elastic"
+    }
+    spec = {
+      template = {
+        metadata = {
+          labels = { workload = "elastic" }
+        }
+        spec = merge(local.node_pool_template_spec, {
+          taints = [{
+            key    = "dedicated"
+            value  = "elastic"
+            effect = "NoSchedule"
+          }]
+        })
+      }
+      # Same vCPU ceiling as "general" (size-profiles.tf), applied per pool.
+      limits = {
+        cpu = local.aks_node_cpu_limit
+      }
+      # Bin-pack underutilized nodes as replicas scale in; hold 15m so a brief
+      # dip does not tear a node down right as load returns.
+      disruption = {
         consolidationPolicy = "WhenEmptyOrUnderutilized"
-        # Hold a drained node 15m so a brief dip doesn't tear it down right as
-        # load returns (avoids scale-up lag).
-        consolidateAfter = "15m"
+        consolidateAfter    = "15m"
       }
     }
   })
